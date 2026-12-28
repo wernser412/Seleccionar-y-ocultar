@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🧹 Seleccionar y Ocultar
 // @namespace    local
-// @version      2026.12.27.1
+// @version      2026.12.27.2
 // @author       wernser412
 // @updateURL    https://github.com/wernser412/Seleccionar-y-ocultar/raw/refs/heads/main/Seleccionar-y-Ocultar.user.js
 // @downloadURL  https://github.com/wernser412/Seleccionar-y-ocultar/raw/refs/heads/main/Seleccionar-y-Ocultar.user.js
@@ -22,6 +22,7 @@
   const K_HIDDEN = "ocultos"; // { "host/ruta": [{ selector, label }] }
   const K_PAUSED = "pausado";
   const K_GUI = "guiVisible";
+  const K_POS = "posicion"; // { x, y } desde abajo a la izquierda
 
   const getSites = () => GM_getValue(K_SITES, []);
   const getHidden = () => GM_getValue(K_HIDDEN, {});
@@ -127,6 +128,8 @@
     #restore { left:20px; bottom:120px; width:300px; }
     #sites { right:20px; top:20px; width:340px; }
     [hidden] { display:none !important; }
+    #drag { cursor:move; touch-action:none; user-select:none; font-size:16px; padding:0 2px; }
+    .fab { white-space:nowrap; user-select:none; }
     button { background:#2a2e36; color:#eee; border:0; border-radius:7px; padding:5px 9px; cursor:pointer; font-size:12px; }
     button:hover { background:#3a3f4a; }
     input[type=text] { flex:1; min-width:0; background:#1d2025; color:#eee; border:1px solid #444; border-radius:7px; padding:5px 8px; }
@@ -139,6 +142,7 @@
   const HTML_UI = `
     <div id="box" hidden></div>
     <div class="fab" id="fab" hidden>
+      <span id="drag" title="Arrastrar para mover">⠿</span>
       <button id="pause"></button><span id="state"></span><button id="list"></button>
     </div>
     <div class="panel" id="restore" hidden>
@@ -175,6 +179,8 @@
     document.documentElement.appendChild(host);
     $ = (id) => root.getElementById(id);
 
+    enableDrag();
+    window.addEventListener("resize", placeUI);
     $("pause").onclick = togglePause;
     $("list").onclick = () => { restoreOpen = !restoreOpen; render(); };
     $("all").onclick = () => setRules([]);
@@ -187,6 +193,56 @@
     $("file").onchange = importData;
     // Que las teclas escritas aquí no activen atajos de la página
     ["keydown", "keyup", "keypress"].forEach(t => host.addEventListener(t, e => e.stopPropagation()));
+  }
+
+  /* ---------- Posición de la barra ---------- */
+
+  let position = null; // posición mientras se arrastra
+
+  // Coloca la barra sin salirse de la ventana, y la lista junto a ella
+  function placeUI() {
+    const fab = $("fab");
+    if (fab.hidden) return;
+    const { x, y } = position || GM_getValue(K_POS, { x: 20, y: 70 });
+    const limit = (value, max) => Math.min(Math.max(value, 0), Math.max(max, 0));
+    const left = limit(x, document.documentElement.clientWidth - fab.offsetWidth);
+    const bottom = limit(y, window.innerHeight - fab.offsetHeight);
+    fab.style.left = left + "px";
+    fab.style.bottom = bottom + "px";
+
+    const panel = $("restore");
+    if (panel.hidden) return;
+    panel.style.left = limit(left, document.documentElement.clientWidth - panel.offsetWidth) + "px";
+    const above = window.innerHeight - bottom - fab.offsetHeight - 8;
+    const openUp = above >= bottom - 8; // hacia donde haya más espacio
+    panel.style.maxHeight = Math.max(openUp ? above : bottom - 8, 80) + "px";
+    panel.style.bottom = openUp ? bottom + fab.offsetHeight + 8 + "px" : "auto";
+    panel.style.top = openUp ? "auto" : window.innerHeight - bottom + 8 + "px";
+  }
+
+  function enableDrag() {
+    const handle = $("drag");
+    let offset = null;
+
+    handle.onpointerdown = (e) => {
+      const r = $("fab").getBoundingClientRect();
+      offset = { x: e.clientX - r.left, y: r.bottom - e.clientY };
+      handle.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    };
+    handle.onpointermove = (e) => {
+      if (!offset) return;
+      position = { x: e.clientX - offset.x, y: window.innerHeight - e.clientY - offset.y };
+      placeUI();
+    };
+    handle.onpointerup = handle.onpointercancel = () => {
+      offset = null;
+      if (!position) return;
+      // Se guarda donde quedó realmente, ya ajustada a la ventana
+      const fab = $("fab");
+      GM_setValue(K_POS, { x: parseFloat(fab.style.left), y: parseFloat(fab.style.bottom) });
+      position = null;
+    };
   }
 
   function row(text, buttonText, onClick) {
@@ -224,6 +280,7 @@
       })));
 
     if (!active || paused() || !guiVisible()) $("box").hidden = true;
+    placeUI();
   }
 
   function refresh() {
