@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🧹 Seleccionar y Ocultar
 // @namespace    local
-// @version      2026.12.27.2
+// @version      2026.12.28
 // @author       wernser412
 // @updateURL    https://github.com/wernser412/Seleccionar-y-ocultar/raw/refs/heads/main/Seleccionar-y-Ocultar.user.js
 // @downloadURL  https://github.com/wernser412/Seleccionar-y-ocultar/raw/refs/heads/main/Seleccionar-y-Ocultar.user.js
