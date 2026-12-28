@@ -1,8 +1,10 @@
 // ==UserScript==
 // @name         🧹 Seleccionar y Ocultar
-// @namespace    http://tampermonkey.net/
-// @version      1.0
+// @namespace    local
+// @version      2026.12.27.1
 // @author       wernser412
+// @updateURL    https://github.com/wernser412/Seleccionar-y-ocultar/raw/refs/heads/main/Seleccionar-y-Ocultar.user.js
+// @downloadURL  https://github.com/wernser412/Seleccionar-y-ocultar/raw/refs/heads/main/Seleccionar-y-Ocultar.user.js
 // @description  Oculta elementos de la página, solo en los sitios que agregues
 // @match        *://*/*
 // @run-at       document-start
@@ -19,12 +21,14 @@
   const K_SITES = "sitios";   // ["ejemplo.com", "otro.com/ruta"]
   const K_HIDDEN = "ocultos"; // { "host/ruta": [{ selector, label }] }
   const K_PAUSED = "pausado";
+  const K_GUI = "guiVisible";
 
   const getSites = () => GM_getValue(K_SITES, []);
   const getHidden = () => GM_getValue(K_HIDDEN, {});
   const pageKey = () => location.hostname + location.pathname;
   const pageRules = () => getHidden()[pageKey()] || [];
   const paused = () => GM_getValue(K_PAUSED, true);
+  const guiVisible = () => GM_getValue(K_GUI, true);
 
   /* ---------- Sitios ---------- */
 
@@ -118,9 +122,9 @@
     * { box-sizing:border-box; font-family:Segoe UI,Arial,sans-serif; }
     .panel, .fab { position:fixed; z-index:2147483647; background:#14161a; color:#eee;
       box-shadow:0 8px 28px rgba(0,0,0,.45); border:1px solid #333; font-size:12.5px; }
-    .fab { left:20px; bottom:20px; border-radius:999px; padding:6px 10px; display:flex; gap:8px; align-items:center; }
+    .fab { left:20px; bottom:70px; border-radius:999px; padding:6px 10px; display:flex; gap:8px; align-items:center; }
     .panel { border-radius:12px; padding:12px; max-height:70vh; overflow:auto; }
-    #restore { left:20px; bottom:76px; width:300px; }
+    #restore { left:20px; bottom:120px; width:300px; }
     #sites { right:20px; top:20px; width:340px; }
     [hidden] { display:none !important; }
     button { background:#2a2e36; color:#eee; border:0; border-radius:7px; padding:5px 9px; cursor:pointer; font-size:12px; }
@@ -203,11 +207,11 @@
     ensureUI();
 
     const rules = pageRules();
-    $("fab").hidden = !active;
+    $("fab").hidden = !active || !guiVisible();
     $("pause").textContent = paused() ? "▶" : "⏸";
     $("state").textContent = paused() ? "Pausado" : "Seleccionando";
     $("list").textContent = `♻ Ocultos (${rules.length})`;
-    $("restore").hidden = !(active && restoreOpen);
+    $("restore").hidden = !(active && restoreOpen && guiVisible());
     $("items").replaceChildren(...rules.map(r =>
       row(r.label || r.selector, "Restaurar",
         () => setRules(pageRules().filter(x => x.selector !== r.selector)))));
@@ -219,7 +223,7 @@
         refresh();
       })));
 
-    if (!active || paused()) $("box").hidden = true;
+    if (!active || paused() || !guiVisible()) $("box").hidden = true;
   }
 
   function refresh() {
@@ -286,7 +290,7 @@
 
   /* ---------- Selección en la página ---------- */
 
-  const selecting = () => host && isActive() && !paused();
+  const selecting = () => host && isActive() && !paused() && guiVisible();
   const isOwn = (e) => e.composedPath().includes(host);
 
   function target(e) {
@@ -325,6 +329,15 @@
   }, true);
 
   /* ---------- Arranque ---------- */
+
+  // Se registra primero para que salga arriba en el menú
+  GM_registerMenuCommand("👁 Mostrar/Ocultar GUI", () => {
+    GM_setValue(K_GUI, !guiVisible());
+    // Al volver a mostrarla empieza en pausa, para no ocultar nada sin querer
+    GM_setValue(K_PAUSED, true);
+    restoreOpen = false;
+    render();
+  });
 
   GM_registerMenuCommand("🌐 Agregar Sitios", () => {
     sitesOpen = true;
